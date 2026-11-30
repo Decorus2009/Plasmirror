@@ -53,9 +53,12 @@ fun Complex.toRefractiveIndex() = Complex(sqrt((abs() + real) / 2.0), sqrt((abs(
 
 fun Complex.toPermittivity() = pow(2.0)
 
-fun Double.toEnergy() = 1239.8 / this
+// Lamella #55, owner decision 2026-11-30: the exact hc/e = 1239.8420 eV*nm (was 1239.8).
+const val EV_NM = 1239.8420
 
-fun Double.toWavelength() = 1239.8 / this
+fun Double.toEnergy() = EV_NM / this
+
+fun Double.toWavelength() = EV_NM / this
 
 fun cosThetaIncident(angle: Double) = Complex(cos(angle * PI / 180.0))
 
