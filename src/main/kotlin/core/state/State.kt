@@ -9,7 +9,8 @@ package core.state
   import core.structure.Structure
   import core.structure.layer.immutable.material.AlGaAsBase
   import core.util.normalized
-  import processSpectrumAtCriticalPoint
+  import core.structure.layer.mutable.material.MutableAlGaAsBase
+  import smoothedImaginary
   import rootController
   import java.util.*
 
@@ -190,26 +191,26 @@ data class State(
 
   /**
    * A function to define a post-processing lambda for imaginary part of a complex function.
-   * Works on a computed list of values.
-   * It cannot be used in optical models, etc. because they operate per wavelength / energy.
-   * But here we need to work on the whole list
+   * ADACHI_MOD_GAUSS might exhibit a non-monotonic behavior of imaginary part of permittivity because of scaling
+   * coefficient: Im(eps) is smoothed at the critical point E0 (Lamella #63, suspects A-B18 and B-21, owner decision
+   * 2026-12-01). The smoothed value is a function of the wavelength, the same for the layers of the main window and the
+   * mutable layers of Range and Randomization.
    */
   private fun List<Double>.mbPostProcessImaginary(mirror: Mirror): ((List<Double>) -> List<Double>)? {
-//    return null
     val flatten = mirror.structure.flatten()
     assert(flatten.blocks.first().layers.size == 1)
     val firstLayer = flatten.blocks.first().layers.first()
 
-    // ADACHI_MOD_GAUSS might exhibit a non-monotonic behavior of imaginary part of permittivity because of scaling coefficient.
-    // We need to apply a post-processing function to make it monotonic and remove sudden jumps in function
-    return if (firstLayer is AlGaAsBase && firstLayer.permittivityModel == AlGaAsPermittivityModel.ADACHI_MOD_GAUSS) {
-      { values: List<Double> ->
-        val criticalPoint = AlGaAs.Ioffe.E0(firstLayer.cAl).toWavelength()
-        println("Eg in critical point: $criticalPoint")
-        processSpectrumAtCriticalPoint(this, values, criticalPoint)
-      }
-    } else {
-      null
+    val cAl = when {
+      firstLayer is AlGaAsBase && firstLayer.permittivityModel == AlGaAsPermittivityModel.ADACHI_MOD_GAUSS -> firstLayer.cAl
+      firstLayer is MutableAlGaAsBase && firstLayer.model() == AlGaAsPermittivityModel.ADACHI_MOD_GAUSS -> firstLayer.currentCAl()
+      else -> return null
+    }
+    val temperature = temperature()
+    return { values: List<Double> ->
+      val criticalPoint = AlGaAs.Ioffe.E0(cAl).toWavelength()
+      val smoothed = smoothedImaginary({ wl -> firstLayer.permittivity(wl, temperature).imaginary }, criticalPoint)
+      indices.map { smoothed.at(this[it], values[it]) }
     }
   }
 }

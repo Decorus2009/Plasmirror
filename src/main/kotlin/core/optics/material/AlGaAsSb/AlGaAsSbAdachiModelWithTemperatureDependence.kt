@@ -1,7 +1,6 @@
 package core.optics.material.AlGaAsSb
 
 import core.math.Complex
-import core.math.isZero
 import core.optics.toRefractiveIndex
 import kotlin.math.pow
 
@@ -236,7 +235,24 @@ class AlGaAsSbAdachiModelWithTemperatureDependence(
     )
     //@formatter:on
 
-    return vegard43(cAl, cAs, T_ABC, T_ABD, T_ACD, T_BCD)
+    // Lamella #63, suspect A-B12 (owner decision 2026-12-01): a corner of the square of compositions is the binary of
+    // Table II, an edge (exactly one of x, y is 0 or 1) is the ternary of eq. (15), the inside is eq. (16); the
+    // comparisons are exact
+    val xEdge = cAl == 0.0 || cAl == 1.0
+    val yEdge = cAs == 0.0 || cAs == 1.0
+    return when {
+      xEdge && yEdge -> when {
+        cAl == 1.0 && cAs == 1.0 -> Table_II.AlAsValues.transitionEnergy()
+        cAl == 1.0 -> Table_II.AlSbValues.transitionEnergy()
+        cAs == 1.0 -> Table_II.GaAsValues.transitionEnergy()
+        else -> Table_II.GaSbValues.transitionEnergy()
+      }
+      cAs == 1.0 -> T_ABC
+      cAs == 0.0 -> T_ABD
+      cAl == 1.0 -> T_ACD
+      cAl == 0.0 -> T_BCD
+      else -> vegard43(cAl, cAs, T_ABC, T_ABD, T_ACD, T_BCD)
+    }
   }
 }
 
@@ -267,17 +283,13 @@ private fun vegard43(
   T_ACD: Double,
   T_BCD: Double
 ): Double {
-  // multiplier may become infinite if both x and y are equal 0
-  // so let's use a crutch: set x and y to 1E-7
-  val actualX = if (x.isZero()) x + 1E-7 else x
-  val actualY = if (y.isZero()) y + 1E-7 else y
-
-  val common1 = actualX * (1.0 - actualX)
-  val common2 = actualY * (1.0 - actualY)
+  // only inside the square of compositions: the edges and the corners are taken by [energy]
+  val common1 = x * (1.0 - x)
+  val common2 = y * (1.0 - y)
   val multiplier = 1.0 / (common1 + common2)
 
-  val summand1 = common1 * (actualY * T_ABC + (1.0 - actualY) * T_ABD)
-  val summand2 = common2 * (actualX * T_ACD + (1.0 - actualX) * T_BCD)
+  val summand1 = common1 * (y * T_ABC + (1.0 - y) * T_ABD)
+  val summand2 = common2 * (x * T_ACD + (1.0 - x) * T_BCD)
 
   return multiplier * (summand1 + summand2)
 }

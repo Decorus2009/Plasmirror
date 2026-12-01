@@ -30,6 +30,11 @@ abstract class MutableAlGaAsBase(
   private val permittivityModel: AlGaAsPermittivityModel
 ) : AbstractMutableLayer(d) {
 
+  /** The model and the current cAl: the smoothing of Im(eps) of ADACHI_MOD_GAUSS (Lamella #63, suspect B-21). */
+  fun model() = permittivityModel
+
+  fun currentCAl() = cAl.requireValue()
+
   override fun permittivity(wl: Double, temperature: Double): Complex {
     val w = wl.toEnergy()
 
@@ -44,7 +49,6 @@ abstract class MutableAlGaAsBase(
         )
       }
 
-      ADACHI_1989 -> TODO("ADACHI_1989 model not implemented")
       ADACHI_1992 -> TODO("ADACHI_1989 model not implemented")
 
       ADACHI_GAUSS -> {
