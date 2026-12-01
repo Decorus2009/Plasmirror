@@ -3,21 +3,41 @@ package core.math.digamma
 import core.math.Complex
 
 /**
- * https://en.wikipedia.org/wiki/Digamma_function#Series_formula
+ * The digamma function psi(z) (Lamella #62, suspect A-B1, owner decision 2026-12-01): reflection
+ * psi(z) = psi(1 - z) - pi / tan(pi z) for Re z < 0.5, the shift psi(z) = psi(z + 1) - 1 / z up to Re z >= 10, then the
+ * asymptotic series ln z - 1 / (2z) - sum B2k / (2k z^2k) with the Bernoulli numbers B2 ... B14 (Abramowitz & Stegun
+ * 6.3.5, 6.3.7, 6.3.18). The same operations in the same order as `digamma` of Lamella `crates/lamella-core/src/digamma.rs`.
  */
 object Digamma {
-  private val N = 1000
-  private val EULER_MASCHERONI_CONSTANT: Double = 0.5772156649015329
+  // B2k / (2k)
+  private val B = doubleArrayOf(
+    1.0 / 6.0 / 2.0,
+    -1.0 / 30.0 / 4.0,
+    1.0 / 42.0 / 6.0,
+    -1.0 / 30.0 / 8.0,
+    5.0 / 66.0 / 10.0,
+    -691.0 / 2730.0 / 12.0,
+    7.0 / 6.0 / 14.0
+  )
 
   fun get(z: Complex): Complex {
-    val summand1 = Complex.ONE / (N + 1.0)
-    val summand2 = Complex.ONE / (z + N.toDouble())
-    var result = Complex.ZERO
-
-    (1..N).forEach {
-      result = result + (summand1 - summand2) // TODO check += as it's custom Complex used
+    if (z.real < 0.5) {
+      val refl = Complex.of(Math.PI) / Complex.of((z * Math.PI).tan())
+      return get(Complex.ONE - z) - refl
     }
-
-    return result - EULER_MASCHERONI_CONSTANT
+    var w = z
+    var shift = Complex.ZERO
+    while (w.real < 10.0) {
+      shift = shift + Complex.ONE / w
+      w = w + 1.0
+    }
+    val inv2 = Complex.ONE / (w * w)
+    var power = inv2
+    var series = Complex.ZERO
+    for (b in B) {
+      series = series + power * b
+      power = power * inv2
+    }
+    return Complex.of(w.log()) - Complex.ONE / (w * 2.0) - series - shift
   }
 }

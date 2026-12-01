@@ -118,7 +118,8 @@ fun JsonNode.userDefinedLayer(): AbstractLayer {
 }
 
 fun JsonNode.excitonic(d: Double) = Excitonic(
-  d = d,
+  // Lamella #62 (suspect A-B14, owner decision 2026-12-01): d enters the permittivity, d = 0 gave NaN
+  d = d.also { if (!(it > 0.0)) fail(EXCITONIC_THICKNESS) },
   medium = layer(requireNode(DescriptionParameters.medium)),
   exciton = requireExciton()
 )
@@ -134,7 +135,8 @@ fun JsonNode.spheresLattice(d: Double, layerType: LayerType) = SpheresLattice(
   d = d,
   medium = layer(requireNode(DescriptionParameters.medium)),
   particles = requireParticles(layerType),
-  latticeFactor = requireNonNegativeDouble(DescriptionParameters.latticeFactor)
+  // Lamella #62 (suspect A-B19, owner decision 2026-12-01): lattice_factor = 0 gave the period 0 and NaN
+  latticeFactor = requireDouble(DescriptionParameters.latticeFactor).also { if (!(it > 0.0)) fail(LATTICE_FACTOR) }
 )
 
 fun JsonNode.mie(d: Double, layerType: LayerType) = Mie(

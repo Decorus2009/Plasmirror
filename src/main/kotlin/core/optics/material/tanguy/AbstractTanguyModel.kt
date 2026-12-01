@@ -4,21 +4,44 @@ import core.math.Complex
 import kotlin.math.pow
 import kotlin.math.sqrt
 
+/**
+ * Lamella #62 (owner decision 2026-12-01), PRL 75, 4090 (1995) eq. 4 and PRB 60, 10660 (1999):
+ * eps = eps_infra + A sqrt(R) / (E + iG)^2 [g(xi(E + iG)) + g(xi(-E - iG)) - 2 g(xi(0))], the exciton term is not divided
+ * by eps_infra; G = 0 is the limit G -> +0 ([radicand]).
+ */
 abstract class AbstractTanguyModel(
   private val G: Double, // Gamma, Г
 ) {
+  /** Which argument of xi: z = E + iG, z = -E - iG or z = 0. */
+  enum class Branch { PLUS, MINUS, ZERO }
+
   fun permittivity(w: Double): Complex {
     val infraredPermittivity = infraredPermittivity()
     val common = Complex.of(w) + Complex.of(0.0, G) // E + iГ
-    val product1 = A() * sqrt(hhExcitonRydberg()) / (common.pow(2.0) * infraredPermittivity)
-    val product2 = gFunc(ksi(common)) + gFunc(ksi(-common)) - gFunc(ksi(Complex.ZERO)) * 2.0
+    val product1 = A() * sqrt(hhExcitonRydberg()) / common.pow(2.0)
+    val product2 =
+      gFunc(ksi(common, Branch.PLUS)) + gFunc(ksi(-common, Branch.MINUS)) - gFunc(ksi(Complex.ZERO, Branch.ZERO)) * 2.0
 
     return product1 * product2 + infraredPermittivity
   }
 
+  /**
+   * G = 0 is the limit G -> +0: the sign of a zero imaginary part is lost in the complex division, so it is put on the
+   * radicand right before each sqrt, only when G = 0 and the imaginary part is zero. [plusSign] is the sign for
+   * z = E + iG; z = -E - iG takes the opposite one; xi(0) is not touched.
+   */
+  protected fun radicand(arg: Complex, branch: Branch, plusSign: Double): Complex {
+    if (G != 0.0 || arg.imaginary != 0.0) return arg
+    return when (branch) {
+      Branch.PLUS -> Complex.of(arg.real, Math.copySign(0.0, plusSign))
+      Branch.MINUS -> Complex.of(arg.real, Math.copySign(0.0, -plusSign))
+      Branch.ZERO -> arg
+    }
+  }
+
   abstract fun gFunc(ksi: Complex): Complex
 
-  abstract fun ksi(z: Complex): Complex
+  abstract fun ksi(z: Complex, branch: Branch): Complex
 
   /**
    * See the Origin project for details
