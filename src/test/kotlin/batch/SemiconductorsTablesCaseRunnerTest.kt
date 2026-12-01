@@ -59,7 +59,9 @@ internal class SemiconductorsTablesCaseRunnerTest {
 
   @Test
   fun `the smoothing of adachi_mod_gauss does not depend on the grid in the three windows`() {
-    listOf("0.0" to "0.0", "0.0" to "0.5", "0.1" to "0.2").forEach { (cAl, df) ->
+    // a step (df = 0), a dip with the line from 809.7 nm (df = 0.05) and from 604.4 nm (cAl = 0.1, df = 0.1), nothing to
+    // replace (df = 0.5: the line does not cross the spectrum within 200 nm)
+    listOf("0.0" to "0.0", "0.0" to "0.05", "0.1" to "0.1", "0.0" to "0.5").forEach { (cAl, df) ->
       val single = modGauss(cAl, df, "100")
       val reference = imaginary(CaseKind.SINGLE, single, 600.0, 900.0)
       listOf(
