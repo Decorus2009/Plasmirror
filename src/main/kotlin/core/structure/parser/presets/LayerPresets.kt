@@ -19,7 +19,7 @@ import core.validators.fail
 
 fun JsonNode.GaAs(d: Double, layerType: LayerType) = GaAs(
   d = d,
-  dampingFactor = requireDouble(DescriptionParameters.dampingFactor),
+  dampingFactor = requireDoubleOrNull(DescriptionParameters.dampingFactor), // optional as for AlGaAs: only the models that use it ask for it (Lamella #64, B-9)
   g = requireDoubleOrNull(DescriptionParameters.g),                           // optional parameter for Tanguy models
   epsInf = requireDoubleOrNull(DescriptionParameters.epsInf),                 // optional parameter for Adachi1988,1992 models
   matrixElement = requireDoubleOrNull(DescriptionParameters.matrixElement),   // optional parameter for Tanguy models
