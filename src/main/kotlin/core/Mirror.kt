@@ -44,11 +44,10 @@ class Mirror(
    */
   fun checkIncidence(wl: Double, temperature: Double) {
     val eps = leftMediumLayer.permittivity(wl, temperature)
-    check(!(eps.imaginary > 0.0)) {
-      "R, T and A are not defined for an absorbing incidence medium: Im eps of the left medium is ${eps.imaginary} at $wl nm"
-    }
+    // the texts hold no numbers: the batch mode compares the recorded text with the forecast of the case generator
+    check(!(eps.imaginary > 0.0)) { "R, T and A are not defined for an absorbing incidence medium (Im eps > 0)" }
     check(!(eps.imaginary == 0.0 && eps.real <= 0.0)) {
-      "R, T and A are not defined for an incidence medium with eps <= 0: eps of the left medium is ${eps.real} at $wl nm"
+      "R, T and A are not defined for an incidence medium with eps <= 0"
     }
   }
 
