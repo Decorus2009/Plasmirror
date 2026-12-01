@@ -30,15 +30,19 @@ fun JsonNode.requireNonNegativeDouble(field: String) = requireDouble(field).also
 fun JsonNode.requireNonNegativeDoubleVarParameter(field: String) = requireDoubleVarParameter(field).also {
   when (it) {
     is DoubleRangeParameter -> {
-//      check(it.start > 0.0) { "start value of an range parameter must be positive" }
-//      check(it.end > 0.0) { "end value of an range parameter must be positive" }
       check(it.step > 0.0) { "step value of an range parameter must be non-negative" }
       check(it.end - it.start >= 0) { "requirement: end - start >= 0" }
+      // Lamella #64, B-20 (owner decision 01.12.2026): the start of range() is not negative
+      check(it.start >= 0.0) { "start value of a range parameter must not be negative" }
     }
 
     is DoubleRandParameter -> {
-      if (!it.isVariable) check(it.meanValue >= 0.0) { "mean value of a var parameter must be non-negative" }
+      // Lamella #64, B-10: the check ran only for `!isVariable`, i.e. never (isVariable is true for every var())
+      check(it.meanValue >= 0.0) { "mean value of a var parameter must be non-negative" }
+      it.lowerBound = LowerBound.NON_NEGATIVE
     }
+
+    is ExternalFileDoubleRangeParameter -> it.lowerBound = LowerBound.NON_NEGATIVE
 
     is DoubleConstParameter -> {
       check(it.value >= 0.0) { "value of a const parameter must be non-negative" }
@@ -50,15 +54,19 @@ fun JsonNode.requireNonNegativeDoubleVarParameter(field: String) = requireDouble
 fun JsonNode.requireNonNegativeDoubleVarParameterOrNull(field: String) = requireDoubleVarParameterOrNull(field)?.also {
   when (it) {
     is DoubleRangeParameter -> {
-//      check(it.start > 0.0) { "start value of an range parameter must be positive" }
-//      check(it.end > 0.0) { "end value of an range parameter must be positive" }
       check(it.step > 0.0) { "step value of an range parameter must be non-negative" }
       check(it.end - it.start >= 0) { "requirement: end - start >= 0" }
+      // Lamella #64, B-20 (owner decision 01.12.2026): the start of range() is not negative
+      check(it.start >= 0.0) { "start value of a range parameter must not be negative" }
     }
 
     is DoubleRandParameter -> {
-      if (!it.isVariable) check(it.meanValue >= 0.0) { "mean value of a var parameter must be non-negative" }
+      // Lamella #64, B-10: the check ran only for `!isVariable`, i.e. never (isVariable is true for every var())
+      check(it.meanValue >= 0.0) { "mean value of a var parameter must be non-negative" }
+      it.lowerBound = LowerBound.NON_NEGATIVE
     }
+
+    is ExternalFileDoubleRangeParameter -> it.lowerBound = LowerBound.NON_NEGATIVE
 
     is DoubleConstParameter -> {
       check(it.value >= 0.0) { "value of a const parameter must be non-negative" }
@@ -72,11 +80,17 @@ fun JsonNode.requirePositiveDoubleVarParameterOrNull(field: String) = requireDou
     is DoubleRangeParameter -> {
       check(it.step > 0.0) { "step value of an range parameter must be positive" }
       check(it.end - it.start >= 0) { "requirement: end - start >= 0" }
+      // Lamella #64, B-20: a negative start is an error, a zero start is calculated
+      check(it.start >= 0.0) { "start value of a range parameter must not be negative" }
     }
 
     is DoubleRandParameter -> {
-      if (!it.isVariable) check(it.meanValue > 0.0) { "mean value of a var parameter must be positive" }
+      // Lamella #64, B-10: see requireNonNegativeDoubleVarParameter
+      check(it.meanValue > 0.0) { "mean value of a var parameter must be positive" }
+      it.lowerBound = LowerBound.POSITIVE
     }
+
+    is ExternalFileDoubleRangeParameter -> it.lowerBound = LowerBound.POSITIVE
 
     is DoubleConstParameter -> {
       check(it.value > 0.0) { "value of a const parameter must be positive" }

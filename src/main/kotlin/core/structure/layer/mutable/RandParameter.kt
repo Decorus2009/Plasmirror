@@ -16,12 +16,36 @@ import core.math.Complex
  *   * null && [isVariable] == true
  *   * [some double value] && [isVariable] == false
  */
+/**
+ * The lower bound of the field of a variable parameter (Lamella #64, suspects B-10 and B-20, owner decisions 01.12.2026).
+ * Set by `requireNonNegativeDoubleVarParameter*` (>= 0) and `requirePositiveDoubleVarParameterOrNull` (> 0).
+ */
+enum class LowerBound { ANY, NON_NEGATIVE, POSITIVE }
+
 data class DoubleRandParameter private constructor(
   override var varValue: Double? = null,
   val meanValue: Double,
   val deviation: Double,
   override var isVariable: Boolean,
 ) : VarParameter<Double> {
+
+  var lowerBound: LowerBound = LowerBound.ANY
+
+  /**
+   * The value for the number [gaussian] of the generator: `gaussian * deviation + meanValue` (`Randomizer.kt`); in a field
+   * >= 0 a negative value is cut to 0 (B-10), in a field > 0 a value <= 0 is an error of the parameter.
+   */
+  fun drawn(gaussian: Double): Double {
+    val value = gaussian * deviation + meanValue
+    return when (lowerBound) {
+      LowerBound.ANY -> value
+      LowerBound.NON_NEGATIVE -> if (value <= 0.0) 0.0 else value
+      LowerBound.POSITIVE -> {
+        check(value > 0.0) { "the drawn value $value of a parameter with the bound > 0 must be positive" }
+        value
+      }
+    }
+  }
 
   companion object {
     fun variable(meanValue: Double, deviation: Double) = DoubleRandParameter(

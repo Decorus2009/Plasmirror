@@ -2,6 +2,7 @@ package core.structure.description
 
 import core.state.mapper
 import core.util.*
+import core.validators.fail
 
 /**
  * Maps structure string representation to a json object
@@ -29,9 +30,22 @@ import core.util.*
  *
  * @return structure representation as json object containing array of "layer objects"
  */
+const val EXTERNAL_FILE_RANGE_ONCE_MESSAGE = "external_file_range can be used only once in a description"
+
+/**
+ * Lamella #64, suspect B-23 (owner decision 01.12.2026): the second `external_file_range` of a description is a clear
+ * error of the description (the greedy regex of the old code glued two of them into one path and the batch mode answered
+ * `invalid_case`). [this] is the text in lower case without comments.
+ */
+fun String.requireSingleExternalFileRange(): String {
+  if (Regex("external_file_range").findAll(this).count() > 1) fail(EXTERNAL_FILE_RANGE_ONCE_MESSAGE)
+  return this
+}
+
 fun String.json() = """{"${DescriptionParameters.structure}":[${
   toLowerCase()
     .removeComments()
+    .requireSingleExternalFileRange()  // Lamella #64, B-23
     .escapeExpressionKeywords()    // note: run it *before* spaces removal below
     .removeSpaces()
     .replaceXWithRepeat()

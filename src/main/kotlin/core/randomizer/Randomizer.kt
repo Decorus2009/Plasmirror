@@ -211,7 +211,7 @@ class Randomizer(
   private fun List<DoubleRandParameter>.randomize() = forEach { varParam ->
     varParam.variate {
       val random = randomGenerator.nextGaussian()
-      random * varParam.deviation + varParam.meanValue
+      varParam.drawn(random)  // `random * deviation + mean`, cut by the lower bound of the field (Lamella #64, B-10)
     }
   }
 
