@@ -27,10 +27,10 @@ class AlGaAsTanguy1995ManualModel(
     return s1 + s2 + s3 + s4
   }
 
-  override fun ksi(z: Complex): Complex {
+  override fun ksi(z: Complex, branch: Branch): Complex {
     val R = Complex.of(hhExcitonRydberg())
 
-    return (R / (EgComplex - z)).sqrt()
+    return radicand(R / (EgComplex - z), branch, 1.0).sqrt()
   }
 
   override fun infraredPermittivity() = infraredPermittivity

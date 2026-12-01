@@ -9,6 +9,8 @@ import core.structure.layer.immutable.composite.Orders
 import core.structure.layer.immutable.material.excitonic.Exciton
 import core.structure.layer.immutable.particles.*
 import core.structure.layer.mutable.AbstractMutableLayer
+import core.structure.layer.mutable.DoubleConstParameter
+import core.structure.layer.mutable.VarParameter
 import core.structure.layer.mutable.material.excitonic.MutableExciton
 import core.structure.layer.mutable.particles.*
 import core.structure.parser.*
@@ -224,9 +226,19 @@ fun JsonNode.requireOrders(): Orders {
   }
 }
 
+// Lamella #62 (suspects A-B14, A-B19, owner decision 2026-12-01): the texts of the description errors
+const val EXCITONIC_THICKNESS = "An excitonic layer needs a thickness d > 0"
+const val EXCITON_W0 = "An excitonic layer needs a resonance energy w0 > 0"
+const val LATTICE_FACTOR = "Parameter \"lattice_factor\" must be positive"
+
+/** A constant of the windows of multiple computations must be > 0; a range is checked when its value is used. */
+fun VarParameter<Double>.failIfConstNotPositive(message: String) = also {
+  if (it is DoubleConstParameter && !(it.value > 0.0)) fail(message)
+}
+
 fun JsonNode.requireExciton() = requireNode(DescriptionParameters.exciton).run {
   Exciton(
-    w0 = requireNonNegativeDouble(DescriptionParameters.w0),
+    w0 = requireNonNegativeDouble(DescriptionParameters.w0).also { if (!(it > 0.0)) fail(EXCITON_W0) },
     G0 = requireDouble(DescriptionParameters.g0),
     G = requireDouble(DescriptionParameters.g),
     wb = requireDouble(DescriptionParameters.wb),
@@ -238,7 +250,7 @@ fun JsonNode.requireExciton() = requireNode(DescriptionParameters.exciton).run {
 
 fun JsonNode.requireMutableExciton() = requireNode(DescriptionParameters.exciton).run {
   MutableExciton(
-    w0 = requireNonNegativeDoubleVarParameter(DescriptionParameters.w0),
+    w0 = requireNonNegativeDoubleVarParameter(DescriptionParameters.w0).failIfConstNotPositive(EXCITON_W0),
     G0 = requireDoubleVarParameter(DescriptionParameters.g0),
     G = requireDoubleVarParameter(DescriptionParameters.g),
     wb = requireDoubleVarParameter(DescriptionParameters.wb),

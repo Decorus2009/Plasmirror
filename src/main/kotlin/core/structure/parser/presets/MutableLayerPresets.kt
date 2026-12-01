@@ -102,7 +102,7 @@ fun JsonNode.mutableUserDefinedLayer(): AbstractMutableLayer {
 }
 
 fun JsonNode.mutableExcitonic(d: VarParameter<Double>) = MutableExcitonic(
-  d = d,
+  d = d.failIfConstNotPositive(EXCITONIC_THICKNESS),
   medium = mutableLayer(requireNode(DescriptionParameters.medium)),
   mutableExciton = requireMutableExciton()
 )
@@ -119,6 +119,7 @@ fun JsonNode.mutableSpheresLattice(d: VarParameter<Double>, layerType: LayerType
   medium = mutableLayer(requireNode(DescriptionParameters.medium)),
   particles = requireMutableParticles(layerType),
   latticeFactor = requireNonNegativeDoubleVarParameter(DescriptionParameters.latticeFactor)
+    .failIfConstNotPositive(LATTICE_FACTOR)
 )
 
 fun JsonNode.mutableMie(d: VarParameter<Double>, layerType: LayerType) = MutableMie(
