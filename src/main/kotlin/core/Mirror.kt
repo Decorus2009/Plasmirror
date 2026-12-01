@@ -38,10 +38,27 @@ class Mirror(
 
   fun copyWithStructure(structure: Structure) = Mirror(structure, leftMediumLayer, rightMediumLayer)
 
-  fun reflectance(wl: Double, pol: Polarization, angle: Double, temperature: Double) =
-    r(wl, pol, angle, temperature).abs().pow(2)
+  /**
+   * Lamella #62 (suspects A-B17, A-B9, owner decision 2026-12-01): R, T and A are not defined for an absorbing incidence
+   * medium (Im eps > 0) or for a real eps <= 0 of the left medium; the computation stops with an error.
+   */
+  fun checkIncidence(wl: Double, temperature: Double) {
+    val eps = leftMediumLayer.permittivity(wl, temperature)
+    // the texts hold no numbers: the batch mode compares the recorded text with the forecast of the case generator
+    check(!(eps.imaginary > 0.0)) { "R, T and A are not defined for an absorbing incidence medium (Im eps > 0)" }
+    check(!(eps.imaginary == 0.0 && eps.real <= 0.0)) {
+      "R, T and A are not defined for an incidence medium with eps <= 0"
+    }
+  }
 
+  fun reflectance(wl: Double, pol: Polarization, angle: Double, temperature: Double): Double {
+    checkIncidence(wl, temperature)
+    return r(wl, pol, angle, temperature).abs().pow(2)
+  }
+
+  /** T = Re(eta2 / eta1) |t|^2 (Born & Wolf 1.5; Lamella #62, suspect A-B9, owner decision 2026-12-01). */
   fun transmittance(wl: Double, pol: Polarization, angle: Double, temperature: Double): Double {
+    checkIncidence(wl, temperature)
     val T = t(wl, pol, angle, temperature).abs().pow(2)
 
     val n1 = leftMediumLayer.n(wl, temperature)
@@ -51,8 +68,8 @@ class Mirror(
     val cos2 = cosThetaInLayer(rightMediumLayer.n(wl, temperature), wl, angle, temperature)
 
     return when (pol) {
-      P -> ((n2 * cos1) / (n1 * cos2)).abs() * T
-      S -> ((n2 * cos2) / (n1 * cos1)).abs() * T
+      P -> ((n2 * cos1) / (n1 * cos2)).real * T
+      S -> ((n2 * cos2) / (n1 * cos1)).real * T
     }
   }
 

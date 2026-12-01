@@ -72,6 +72,9 @@ data class MutableExcitonic(
    * Excitonic contribution into the QW permittivity, see [1] eq. 6
    */
   private fun excitonicContribution(wl: Double, temperature: Double): Complex {
+    // Lamella #62 (suspect A-B14, owner decision 2026-12-01): a value of range() reaches the computation
+    check(d.requireValue() > 0.0) { "An excitonic layer needs a thickness d > 0" }
+    check(mutableExciton.w0.requireValue() > 0.0) { "An excitonic layer needs a resonance energy w0 > 0" }
     val w = wl.toEnergy()
 
     val waveVector = medium.n(wl, temperature) * 2.0 * PI / (mutableExciton.w0.requireValue().toWavelength())

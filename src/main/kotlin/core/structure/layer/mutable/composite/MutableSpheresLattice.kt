@@ -18,6 +18,8 @@ data class MutableSpheresLattice(
   override fun variableParameters() = listOf(d, latticeFactor) + super.variableParameters()
 
   override fun matrix(wl: Double, pol: Polarization, angle: Double, temperature: Double) = TransferMatrix().apply {
+    // Lamella #62 (suspect A-B19, owner decision 2026-12-01): a value of range() reaches the computation
+    check(latticeFactor.requireValue() > 0.0) { "Parameter \"lattice_factor\" must be positive" }
     SpheresLattice.rt(
       wl,
       pol,
