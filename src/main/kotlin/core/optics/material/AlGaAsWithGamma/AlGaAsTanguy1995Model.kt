@@ -8,17 +8,18 @@ import core.math.digamma.Digamma
  * Phys. Rev. Lett. 75, 4090, 1995, "Optical Dispersion by Wannier Excitons" Christian Tanguy
  * https://doi.org/10.1103/PhysRevLett.75.4090
  *
- *
- * Data on manually fitted values for matrix element and infrared permittivity based on cAl are stored in
- * [Tanguy95 matrix element and infrared permittivity data fit.opj] in "data" folder.
- *
- * Such fittings are based on manual fitting of this model data to simple Adachi model data for
- * different values of cAl (0, 0.15, 0.3, 0.45, 0.6, 0.75, 1.0), see the Origin project.
+ * [infraredPermittivity] and [dipoleMatrixElementSq] are fitted to the simple Adachi model (`adachi_simple`, df = 0)
+ * at cAl = 0, 0.15, 0.3, 0.45, 0.6, 0.75, 1.0 (Lamella #62, owner decision 2026-12-01; the fit is
+ * `crates/lamella-core/examples/tanguy_fit.rs` of Lamella): Re eps and Im eps together, equal weights, least squares,
+ * the energies 0.5 eV ... E0(cAl) with the step 0.005 eV, G = 0.005 eV, the model with the true digamma and without the
+ * division by eps_infra; then a line through the 7 values of eps_infra and a cubic through the 7 values of the matrix
+ * element.
  *
  * [infraredPermittivity] is expressed as:
- *   infraredPermittivity = -8.44657 * cAl + 9.23591
+ *   infraredPermittivity = -4.904777116963069 * cAl + 10.46069979908363
  * [dipoleMatrixElementSq] is expressed as:
- *   dipoleMatrixElementSq = 2.40002E-19 + 2.59996E-19 * cAl - 5.31303E-19 * cAl^2 + 1.08729E-19 * cAl^3
+ *   dipoleMatrixElementSq = 3.256122186611784E-20 + 6.650020353506322E-20 * cAl - 1.8398628577839145E-20 * cAl^2
+ *     + 6.117120773460565E-21 * cAl^3
  */
 class AlGaAsTanguy1995Model(
   private val cAl: Double,
@@ -44,7 +45,7 @@ class AlGaAsTanguy1995Model(
    * Such a linear function might give value less than 1.0 which is non-physical, so we additionally check it
    */
   override fun infraredPermittivity(): Double {
-    (-8.44657 * cAl + 9.23591).apply {
+    (-4.904777116963069 * cAl + 10.46069979908363).apply {
       if (this <= 1.0) {
         return 1.0
       }
@@ -53,8 +54,9 @@ class AlGaAsTanguy1995Model(
   }
 
   /**
-   * See the Origin project for details
+   * The cubic of the fit (Lamella #62)
    */
   override fun dipoleMatrixElementSq() =
-    2.40002E-19 + 2.59996E-19 * cAl - 5.31303E-19 * cAl * cAl + 1.08729E-19 * cAl * cAl * cAl
+    3.256122186611784E-20 + 6.650020353506322E-20 * cAl - 1.8398628577839145E-20 * cAl * cAl +
+      6.117120773460565E-21 * cAl * cAl * cAl
 }
