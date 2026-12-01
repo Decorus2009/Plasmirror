@@ -55,6 +55,15 @@ fun JsonNode.mutableAlGaN(d: VarParameter<Double>) = MutableAlGaN(
 fun JsonNode.mutableCustomLayer(d: VarParameter<Double>): AbstractMutableLayer {
   val epsNode = requireNode(DescriptionParameters.eps)
 
+  // Lamella #64, B-7 (owner decision 01.12.2026): var / range / external_file_range of eps varies the real permittivity
+  // of the layer; the order of the parameters is d, then eps (variableParameters()); the imaginary part is 0
+  if (epsNode.isVaryingPermittivity()) {
+    return MutableConstPermittivityLayer(
+      d = d,
+      eps = ComplexRandParameter.of(epsNode.requireDoubleVarParameter(), DoubleConstParameter.ZERO_CONST)
+    )
+  }
+
   return when (val type = epsNode.permittivityType()) {
     is PermittivityType.Number -> MutableConstPermittivityLayer(
       d = d,
