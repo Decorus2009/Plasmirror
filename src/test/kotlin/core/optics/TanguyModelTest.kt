@@ -50,6 +50,19 @@ internal class TanguyModelTest {
   }
 
   @Test
+  fun `the coefficients of tanguy_1995 are the fit of Lamella 62`() {
+    // crates/lamella-core/examples/tanguy_fit.rs of Lamella: adachi_simple with df = 0, Re and Im together,
+    // 0.5 eV ... E0(cAl) step 0.005 eV, G = 0.005 eV (owner decision 2026-12-01)
+    listOf(0.0, 0.3, 1.0).forEach { x ->
+      val model = AlGaAsTanguy1995Model(x, 0.005)
+      assertTrue(model.infraredPermittivity() == -4.904777116963069 * x + 10.46069979908363, "eps_infra($x)")
+      val m = 3.256122186611784E-20 + 6.650020353506322E-20 * x - 1.8398628577839145E-20 * x * x +
+        6.117120773460565E-21 * x * x * x
+      assertTrue(model.dipoleMatrixElementSq() == m, "matr_el($x)")
+    }
+  }
+
+  @Test
   fun `g_param must be positive`() {
     listOf(0.0, -1.0).forEach { g ->
       assertFailsWith<IllegalStateException> {
