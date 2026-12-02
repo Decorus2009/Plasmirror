@@ -22,7 +22,11 @@ object Digamma {
 
   fun get(z: Complex): Complex {
     if (z.real < 0.5) {
-      val refl = Complex.of(Math.PI) / Complex.of((z * Math.PI).tan())
+      val tan = (z * Math.PI).tan()
+      // Lamella #65, suspect A-B30 (owner decision 2026-12-02): at a pole of tan (a real z = n + 1/2 in doubles, the
+      // denominator cos 2x + cosh 2y of the complex tan is 0 and tan is NaN) pi / tan(pi z) is its limit 0
+      val refl =
+        if (z.imaginary == 0.0 && z.real.isFinite() && tan.isNaN) Complex.ZERO else Complex.of(Math.PI) / Complex.of(tan)
       return get(Complex.ONE - z) - refl
     }
     var w = z

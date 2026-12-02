@@ -20,7 +20,7 @@ class AlGaAsTanguy1995ManualModel(
 
   override fun gFunc(ksi: Complex): Complex {
     val s1 = Complex.of(2.0) * ksi.log()
-    val s2 = Complex.of(-2.0 * Math.PI) * with(ksi * Math.PI) { tan().pow(-1.0) }
+    val s2 = Complex.of(-2.0 * Math.PI) * cotPi(ksi)
     val s3 = Complex.of(-2.0) * Digamma.get(ksi)
     val s4 = Complex.of(-1.0) / ksi
 

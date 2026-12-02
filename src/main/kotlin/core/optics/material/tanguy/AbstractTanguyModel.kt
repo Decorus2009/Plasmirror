@@ -39,6 +39,17 @@ abstract class AbstractTanguyModel(
     }
   }
 
+  /**
+   * cot(pi xi) = tan(pi xi)^-1 of the Coulomb g. Lamella #65, suspect A-B30 (owner decision 2026-12-02): at a pole of tan
+   * (G = 0 and a real xi = n + 1/2, e.g. E = Eg - 4R: the denominator cos 2x + cosh 2y of the complex tan is 0 and tan is
+   * NaN) the value is the limit G -> +0, which is 0.
+   */
+  protected fun cotPi(ksi: Complex): Complex {
+    val tan = (ksi * Math.PI).tan()
+    if (ksi.imaginary == 0.0 && ksi.real.isFinite() && tan.isNaN) return Complex.ZERO
+    return Complex.of(tan.pow(-1.0))
+  }
+
   abstract fun gFunc(ksi: Complex): Complex
 
   abstract fun ksi(z: Complex, branch: Branch): Complex

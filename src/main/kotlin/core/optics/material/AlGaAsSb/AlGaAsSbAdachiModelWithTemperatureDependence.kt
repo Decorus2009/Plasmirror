@@ -29,8 +29,14 @@ class AlGaAsSbAdachiModelWithTemperatureDependence(
     val common   = Complex.I * gamma + w
     //@formatter:on
 
+    // Lamella #65, suspect A-B29 (owner decision 2026-12-02): gamma = 0 (cAl = 0.5 on the edges cAs = 0 and 1) is the
+    // limit gamma -> +0: Im z = +0, so 1 - z gets Im = -0 and its sqrt takes the side of the cut of any small gamma > 0
+    val oneMinus = { z: Complex ->
+      val d = Complex.ONE - z
+      if (gamma == 0.0 && d.imaginary == 0.0) Complex.of(d.real, -0.0) else d
+    }
     val f = { z: Complex ->
-      (Complex.ONE * 2.0 - (Complex.ONE + z).sqrt() - (Complex.ONE - z).sqrt()) / (z * z)
+      (Complex.ONE * 2.0 - (Complex.ONE + z).sqrt() - oneMinus(z).sqrt()) / (z * z)
     }
 
     val summand1 = f(common / E0)
