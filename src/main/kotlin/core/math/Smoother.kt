@@ -1,164 +1,90 @@
 import kotlin.math.*
 
-/**
- * Обрабатывает особенности в спектральных данных в области критической точки
- *
- * @param wavelengths список длин волн (ось X)
- * @param values список значений спектра (ось Y)
- * @param criticalWavelength критическая точка E0, соответствующая ширине запрещенной зоны (в нм)
- * @param smoothingWidth ширина области сглаживания в точках для ступеньки (по умолчанию 20)
- * @param linearFitRangeNm диапазон для линейной аппроксимации справа в нм (по умолчанию 50)
- * @return обработанный список значений
+/*
+ * Smoothing of Im(eps) of ADACHI_MOD_GAUSS at the critical point E0 (Lamella #63, suspects A-B18 and B-21, owner
+ * decision 2026-12-01). The smoothed value is a function of the wavelength: every step works on the internal grid of
+ * the model (nodes criticalWavelength + k * h), not on the grid of the computation, so the result at a wavelength does
+ * not depend on the grid, and the main window, Range and Randomization give the same values.
  */
-fun processSpectrumAtCriticalPoint(
-  wavelengths: List<Double>,
-  values: List<Double>,
-  criticalWavelength: Double,
-  smoothingWidth: Int = 20,
-  linearFitRangeNm: Double = 50.0
-): List<Double> {
-  if (values.size < 10) return values
 
-  // Находим индекс, ближайший к критической точке
-  val criticalIndex = findClosestIndex(wavelengths, criticalWavelength)
+/** The step h of the internal grid of the model, nm. */
+const val SMOOTHING_GRID_STEP_NM = 1.0
 
-  // Находим ближайшие точки слева и справа от критической
-  val leftIndex = if (criticalIndex > 0 && wavelengths[criticalIndex] >= criticalWavelength) {
-    criticalIndex - 1
-  } else {
-    criticalIndex
+/** How far to the left of the critical point the intersection is searched, nm. */
+const val INTERSECTION_SEARCH_NM = 200.0
+
+/** The half width W of the sigmoid of a step, nm. */
+const val STEP_HALF_WIDTH_NM = 10.0
+
+/** The range of the linear fit to the right of the critical point, nm. */
+const val LINEAR_FIT_RANGE_NM = 50.0
+
+/** The replacement of Im(eps) near the critical point; [at] gives the value at a wavelength. */
+sealed class Smoothed {
+  abstract fun at(wl: Double, raw: Double): Double
+
+  /** No replacement: the line does not cross the spectrum within [INTERSECTION_SEARCH_NM]. */
+  object None : Smoothed() {
+    override fun at(wl: Double, raw: Double) = raw
   }
 
-  val rightIndex = if (criticalIndex < values.size - 1 && wavelengths[criticalIndex] < criticalWavelength) {
-    criticalIndex + 1
-  } else {
-    criticalIndex
-  }
-
-  // Проверяем, что у нас есть точки с обеих сторон
-  if (leftIndex == rightIndex || leftIndex < 0 || rightIndex >= values.size) {
-    return values // Не можем определить тип скачка
-  }
-
-  // Просто сравниваем значения ближайших точек
-  val valueLeft = values[leftIndex]
-  val valueRight = values[rightIndex]
-
-  return if (valueLeft > valueRight) {
-    // Случай 1: Ступенька (значение слева больше) - применяем сглаживание
-    val result = values.toMutableList()
-    smoothStepTransition(result, criticalIndex, smoothingWidth)
-    result
-  } else {
-    // Случай 2: Обратная ситуация - заменяем линейной функцией
-    replaceWithLinearFunction(
-      wavelengths,
-      values,
-      criticalWavelength,
-      linearFitRangeNm
-    )
-  }
-}
-
-/**
- * Находит индекс элемента, ближайшего к заданному значению
- */
-private fun findClosestIndex(wavelengths: List<Double>, targetWavelength: Double): Int {
-  var minDiff = Double.MAX_VALUE
-  var closestIndex = 0
-
-  for (i in wavelengths.indices) {
-    val diff = abs(wavelengths[i] - targetWavelength)
-    if (diff < minDiff) {
-      minDiff = diff
-      closestIndex = i
+  /** A step down at the critical point: a sigmoid on (critical - W, critical + W). */
+  data class Step(val critical: Double, val before: Double, val after: Double) : Smoothed() {
+    override fun at(wl: Double, raw: Double): Double {
+      val from = critical - STEP_HALF_WIDTH_NM
+      if (!(wl > from && wl < critical + STEP_HALF_WIDTH_NM)) return raw
+      val t = (wl - from) / (2.0 * STEP_HALF_WIDTH_NM)
+      val sigmoid = 1.0 / (1.0 + exp(-10.0 * (t - 0.5)))
+      return before + (after - before) * sigmoid
     }
   }
 
-  return closestIndex
+  /** A dip: the line fitted to the right of the critical point on (from, critical). */
+  data class Line(val from: Double, val critical: Double, val slope: Double, val intercept: Double) : Smoothed() {
+    override fun at(wl: Double, raw: Double) = if (wl > from && wl < critical) slope * wl + intercept else raw
+  }
 }
 
 /**
- * Сглаживает ступеньку в критической точке (случай 1)
+ * Builds the replacement once for a layer: [modelIm] is Im(eps) of the model at a wavelength, nm.
+ * The branch: Im(eps) at critical - h larger than at critical + h is a step, else a dip.
  */
-private fun smoothStepTransition(
-  values: MutableList<Double>,
-  criticalIndex: Int,
-  smoothingWidth: Int
-) {
-  val halfWidth = smoothingWidth / 2
-  val startIdx = maxOf(0, criticalIndex - halfWidth)
-  val endIdx = minOf(values.size - 1, criticalIndex + halfWidth)
+fun smoothedImaginary(modelIm: (Double) -> Double, criticalWavelength: Double): Smoothed {
+  val h = SMOOTHING_GRID_STEP_NM
+  val node = { k: Int -> criticalWavelength + k * h }
 
-  if (endIdx - startIdx < 3) return
-
-  val valueBefore = values[startIdx]
-  val valueAfter = values[endIdx]
-
-  for (i in startIdx + 1 until endIdx) {
-    val t = (i - startIdx).toDouble() / (endIdx - startIdx)
-    val sigmoid = 1.0 / (1.0 + exp(-10 * (t - 0.5)))
-    values[i] = valueBefore + (valueAfter - valueBefore) * sigmoid
+  if (modelIm(node(-1)) > modelIm(node(1))) {
+    return Smoothed.Step(
+      criticalWavelength,
+      modelIm(criticalWavelength - STEP_HALF_WIDTH_NM),
+      modelIm(criticalWavelength + STEP_HALF_WIDTH_NM)
+    )
   }
+
+  // the nodes in (critical, critical + 50 nm]
+  val fitCount = (LINEAR_FIT_RANGE_NM / h).toInt()
+  val xs = (1..fitCount).map(node)
+  val (slope, intercept) = linearRegression(xs, xs.map(modelIm))
+
+  // the intersection to the left, from the critical point down to critical - L: the node before it
+  val searchCount = (INTERSECTION_SEARCH_NM / h).toInt()
+  for (k in 1 until searchCount) {
+    val wl = node(-k)
+    val wlPrev = node(-(k + 1))
+    val diff = modelIm(wl) - (slope * wl + intercept)
+    val diffPrev = modelIm(wlPrev) - (slope * wlPrev + intercept)
+    if (diff * diffPrev <= 0) {
+      return Smoothed.Line(wlPrev, criticalWavelength, slope, intercept)
+    }
+  }
+  return Smoothed.None
 }
 
 /**
- * Заменяет часть спектра линейной функцией (случай 2)
- */
-private fun replaceWithLinearFunction(
-  wavelengths: List<Double>,
-  values: List<Double>,
-  criticalWavelength: Double,
-  linearFitRangeNm: Double
-): List<Double> {
-  val result = values.toMutableList()
-
-  // 1. Находим точки справа от критической для линейной аппроксимации
-  val fitIndices = wavelengths.indices.filter {
-    wavelengths[it] > criticalWavelength &&
-        wavelengths[it] <= criticalWavelength + linearFitRangeNm
-  }
-
-  if (fitIndices.size < 2) {
-    return result // Недостаточно точек для аппроксимации
-  }
-
-  // 2. Выполняем линейную аппроксимацию методом наименьших квадратов
-  val (slope, intercept) = linearRegression(
-    fitIndices.map { wavelengths[it] },
-    fitIndices.map { values[it] }
-  )
-
-  // 3. Находим точку пересечения линейной функции с оригинальным спектром слева
-  val intersectionIndex = findIntersectionPoint(
-    wavelengths,
-    values,
-    slope,
-    intercept,
-    criticalWavelength
-  )
-
-  if (intersectionIndex == -1) {
-    return result // Пересечение не найдено
-  }
-
-  // 4. Заменяем значения между точкой пересечения и критической точкой
-  for (i in intersectionIndex + 1 until wavelengths.size) {
-    if (wavelengths[i] >= criticalWavelength) break
-    // Заменяем значения линейной функцией
-    result[i] = slope * wavelengths[i] + intercept
-  }
-
-  return result
-}
-
-/**
- * Выполняет линейную регрессию методом наименьших квадратов
- * Возвращает пару (slope, intercept) для уравнения y = slope * x + intercept
+ * Least squares: (slope, intercept) of y = slope * x + intercept
  */
 private fun linearRegression(x: List<Double>, y: List<Double>): Pair<Double, Double> {
   val n = x.size
-  if (n < 2) throw IllegalArgumentException("Недостаточно точек для регрессии")
 
   val sumX = x.sum()
   val sumY = y.sum()
@@ -169,145 +95,4 @@ private fun linearRegression(x: List<Double>, y: List<Double>): Pair<Double, Dou
   val intercept = (sumY - slope * sumX) / n
 
   return Pair(slope, intercept)
-}
-
-/**
- * Находит точку пересечения линейной функции с оригинальным спектром
- * Ищет слева от критической точки
- */
-private fun findIntersectionPoint(
-  wavelengths: List<Double>,
-  values: List<Double>,
-  slope: Double,
-  intercept: Double,
-  criticalWavelength: Double
-): Int {
-  // Ищем пересечение, двигаясь от критической точки влево
-  val criticalIndex = findClosestIndex(wavelengths, criticalWavelength)
-
-  for (i in criticalIndex - 1 downTo 1) {
-    val linearValue = slope * wavelengths[i] + intercept
-    val linearValuePrev = slope * wavelengths[i - 1] + intercept
-
-    // Проверяем смену знака разности (пересечение)
-    val diff = values[i] - linearValue
-    val diffPrev = values[i - 1] - linearValuePrev
-
-    if (diff * diffPrev <= 0) {
-      // Нашли пересечение между i-1 и i
-      // Возвращаем индекс точки до пересечения
-      return i - 1
-    }
-  }
-
-  // Если пересечение не найдено, возвращаем начало массива
-  return 0
-}
-
-/**
- * Альтернативная версия с более точным поиском пересечения
- */
-fun processSpectrumAtCriticalPointAdvanced(
-  wavelengths: List<Double>,
-  values: List<Double>,
-  criticalWavelength: Double,
-  smoothingWidth: Int = 20,
-  linearFitRangeNm: Double = 50.0
-): List<Double> {
-  if (values.size < 10) return values
-
-  val criticalIndex = findClosestIndex(wavelengths, criticalWavelength)
-
-  // Находим ближайшие точки слева и справа
-  val leftIndex = if (criticalIndex > 0 && wavelengths[criticalIndex] >= criticalWavelength) {
-    criticalIndex - 1
-  } else {
-    criticalIndex
-  }
-
-  val rightIndex = if (criticalIndex < values.size - 1 && wavelengths[criticalIndex] < criticalWavelength) {
-    criticalIndex + 1
-  } else {
-    criticalIndex
-  }
-
-  if (leftIndex == rightIndex || leftIndex < 0 || rightIndex >= values.size) {
-    return values
-  }
-
-  val valueLeft = values[leftIndex]
-  val valueRight = values[rightIndex]
-
-  return if (valueLeft > valueRight) {
-    // Ступенька - сглаживаем
-    val result = values.toMutableList()
-    smoothStepTransition(result, criticalIndex, smoothingWidth)
-    result
-  } else {
-    // Обратная ситуация - линейная замена с интерполяцией в точке пересечения
-    replaceWithLinearFunctionInterpolated(
-      wavelengths,
-      values,
-      criticalWavelength,
-      linearFitRangeNm
-    )
-  }
-}
-
-/**
- * Версия с интерполяцией в точке пересечения для более гладкого перехода
- */
-private fun replaceWithLinearFunctionInterpolated(
-  wavelengths: List<Double>,
-  values: List<Double>,
-  criticalWavelength: Double,
-  linearFitRangeNm: Double
-): List<Double> {
-  val result = values.toMutableList()
-
-  // Находим точки для линейной аппроксимации
-  val fitIndices = wavelengths.indices.filter {
-    wavelengths[it] > criticalWavelength &&
-        wavelengths[it] <= criticalWavelength + linearFitRangeNm
-  }
-
-  if (fitIndices.size < 2) return result
-
-  val (slope, intercept) = linearRegression(
-    fitIndices.map { wavelengths[it] },
-    fitIndices.map { values[it] }
-  )
-
-  // Находим точку пересечения
-  val intersectionIndex = findIntersectionPoint(
-    wavelengths,
-    values,
-    slope,
-    intercept,
-    criticalWavelength
-  )
-
-  if (intersectionIndex == -1) return result
-
-  // Заменяем значения линейной функцией
-  for (i in intersectionIndex + 1 until wavelengths.size) {
-    if (wavelengths[i] >= criticalWavelength) break
-    result[i] = slope * wavelengths[i] + intercept
-  }
-
-  // Опционально: добавляем небольшое сглаживание в точке пересечения
-  // для более плавного перехода (3 точки вокруг пересечения)
-  if (intersectionIndex > 0 && intersectionIndex < result.size - 2) {
-    val smoothRange = 2
-    for (offset in -smoothRange..smoothRange) {
-      val idx = intersectionIndex + offset
-      if (idx >= 0 && idx < result.size) {
-        val originalWeight = abs(offset).toDouble() / smoothRange
-        val linearValue = slope * wavelengths[idx] + intercept
-        result[idx] = originalWeight * values[idx] + (1 - originalWeight) * linearValue
-      }
-    }
-  }
-
-  return result
 }

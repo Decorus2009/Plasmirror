@@ -106,6 +106,7 @@ private fun <T> File.readAndMapEachLineTo(mapper: Scanner.() -> T) = readLines()
   .asSequence()
   .filter { line -> line.isNotBlank() && line.startsWithDigit() }
   .map { it.replaceCommas() }
+  .filterNot { it.hasNoValues() }
   .map { Scanner(it).useLocale(Locale.ROOT).mapper() }
   .toList()
   .also {
@@ -121,6 +122,21 @@ private fun <A, B, C, D, E> Triple<A, B, C>.map(firstMapper: (A) -> D, secondMap
   )
 
 private fun String.startsWithDigit() = first().isDigit()
+
+/**
+ * A row whose x is a number and with no number after it (`1.5 -- --`) is ignored: no node (Lamella #63, suspect A-B15,
+ * owner decision 2026-12-01). The whole row is looked at: `1.5 -- 0.9` has a number after x and is read as before.
+ */
+private fun String.hasNoValues(): Boolean {
+  val scanner = Scanner(this).useLocale(Locale.ROOT)
+  if (!scanner.hasNextDouble()) return false
+  scanner.nextDouble()
+  while (scanner.hasNext()) {
+    if (scanner.hasNextDouble()) return false
+    scanner.next()
+  }
+  return true
+}
 private fun String.replaceCommas() = replace(',', '.')
 private fun Scanner.safeDouble() = if (hasNextDouble()) nextDouble() else Double.NaN
 
