@@ -42,11 +42,6 @@ abstract class AlGaAsBase(
 
         Adachi1985Model.permittivityWithScaledImaginaryPart(w, cAl, dampingFactor)
       }
-      ADACHI_1989 -> {
-        check(gamma != null) { "Gamma parameter 'G' is required for AlGaAs or GaAs layer with Adachi based models" }
-
-        Adachi1989Model(cAl, gamma).permittivity(w)
-      }
       ADACHI_1992 -> {
         check(gamma != null) { "Gamma parameter 'G' is required for AlGaAs or GaAs layer with Adachi_1992 model" }
         check(epsInf != null) { "Eps infinity parameter 'eps_inf' is required for AlGaAs or GaAs layer with Adachi_1992 model" }

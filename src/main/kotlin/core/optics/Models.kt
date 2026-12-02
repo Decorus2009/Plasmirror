@@ -4,7 +4,6 @@ interface KnownModel
 
 enum class AlGaAsPermittivityModel : KnownModel {
   ADACHI_SIMPLE,
-  ADACHI_1989,
   ADACHI_1992,
   ADACHI_T,
   ADACHI_LANGER,
