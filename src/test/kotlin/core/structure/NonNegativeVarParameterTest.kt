@@ -38,8 +38,8 @@ internal class NonNegativeVarParameterTest {
       "type: spheres_lattice, medium: {material: custom, eps: 2.25}, " +
         "particles: {material: drude, w: 9, G: 0.1, eps_inf: 1}, lattice_factor: $f, d: 20;"
     }
-    assertFailsWith<IllegalStateException> { parse(lattice("var(0, 1)")) }
-    assertFailsWith<IllegalStateException> { parse(lattice("0")) }
+    assertFailsWith<StructureDescriptionException> { parse(lattice("var(0, 1)")) }
+    assertFailsWith<StructureDescriptionException> { parse(lattice("0")) }
     parse(lattice("var(3, 0.1)"))
   }
 
