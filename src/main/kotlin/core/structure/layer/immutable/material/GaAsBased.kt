@@ -96,7 +96,7 @@ abstract class AlGaAsBase(
 
 data class GaAs(
   override val d: Double,
-  val dampingFactor: Double = 0.0, // default value is used for external media initialization in [core.state.Medium.toLayer]
+  val dampingFactor: Double? = 0.0, // default value is used for external media initialization in [core.state.Medium.toLayer]
   val g: Double? = null,
   val epsInf: Double? = null,
   val matrixElement: Double? = null, // TODO temporary passed from front

@@ -66,6 +66,7 @@ fun JsonNode.permittivityType(): PermittivityType {
     }
 
     if (isVarParameter()) {
+      // only the particles come here with a var (a layer is handled before, see isVaryingPermittivity): the mean
       return PermittivityType.Number(requireComplex(DescriptionParameters.mean))
     }
 
@@ -75,6 +76,14 @@ fun JsonNode.permittivityType(): PermittivityType {
     return PermittivityType.Expression(exprText)
   }
 }
+
+/**
+ * `eps` given as var(...), range(...) or external_file_range(...). A custom LAYER varies its (real) permittivity then
+ * (Lamella #64, suspect B-7, owner decision 01.12.2026); the main window refuses it like any other varied parameter.
+ * The particles `particles: { material: custom, eps: var(...) }` are not changed: they keep the mean (below).
+ */
+fun JsonNode.isVaryingPermittivity() = isContainerNode && !isComplexNumber() &&
+  (isVarParameter() || isRangeParameter() || isExternalFileRangeParameter())
 
 sealed class PermittivityType {
   class Number(val numberValue: Complex) : PermittivityType()

@@ -13,13 +13,14 @@ import core.structure.layer.immutable.material.excitonic.Excitonic
 import core.structure.layer.immutable.particles.*
 import core.structure.parser.LayerType
 import core.structure.parser.PermittivityType
+import core.structure.parser.isVaryingPermittivity
 import core.structure.parser.permittivityType
 import core.util.*
 import core.validators.fail
 
 fun JsonNode.GaAs(d: Double, layerType: LayerType) = GaAs(
   d = d,
-  dampingFactor = requireDouble(DescriptionParameters.dampingFactor),
+  dampingFactor = requireDoubleOrNull(DescriptionParameters.dampingFactor), // optional as for AlGaAs: only the models that use it ask for it (Lamella #64, B-9)
   g = requireDoubleOrNull(DescriptionParameters.g),                           // optional parameter for Tanguy models
   epsInf = requireDoubleOrNull(DescriptionParameters.epsInf),                 // optional parameter for Adachi1988,1992 models
   matrixElement = requireDoubleOrNull(DescriptionParameters.matrixElement),   // optional parameter for Tanguy models
@@ -57,6 +58,11 @@ fun JsonNode.AlGaN(d: Double) = AlGaN(
 
 fun JsonNode.customLayer(d: Double): AbstractLayer {
   val epsNode = requireNode(DescriptionParameters.eps)
+
+  // Lamella #64, B-7: eps of a layer is varied only in the windows of multiple computations
+  if (epsNode.isVaryingPermittivity()) {
+    fail("Parameter \"eps\": var(), range() and external_file_range() work only in the windows of multiple computations")
+  }
 
   return when (val type = epsNode.permittivityType()) {
     is PermittivityType.Number -> ConstPermittivityLayer(

@@ -19,6 +19,7 @@ import core.structure.Structure
 import core.structure.buildMutableStructure
 import core.structure.buildMutableStructureWithBlocks
 import core.structure.buildStructure
+import core.structure.description.requireSingleExternalFileRange
 import core.util.removeComments
 import core.validators.ComputationRangeValidator
 import core.validators.OpticalParamsValidator
@@ -305,6 +306,8 @@ private fun requireExternalFilePathsFromInputFiles(case: BatchCase) {
   // the object form of the parameter would reach the old code unchecked
   val mentions = Regex("external_file_range").findAll(text).count()
   if (mentions == 0) return
+  // Lamella #64, B-23: two mentions are an error of the description, not `invalid_case`
+  text.requireSingleExternalFileRange()
 
   val matches = externalFileRangeRegex.findAll(text).toList()
   if (matches.isEmpty() || matches.size != mentions) {

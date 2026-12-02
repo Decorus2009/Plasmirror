@@ -5,6 +5,9 @@ class ExternalFileDoubleRangeParameter private constructor(
   val path: String,
   override var isVariable: Boolean,
 ) : VarParameter<Double> {
+
+  /** Lamella #64, B-20: a negative value of the file is an error in a field with a bound */
+  var lowerBound: LowerBound = LowerBound.ANY
   companion object {
     fun of(filePath: String) = ExternalFileDoubleRangeParameter(
       path = filePath,

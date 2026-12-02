@@ -70,6 +70,9 @@ class GeneralRangeComputer(
     isRepeatRange = repeatRangeParams.isNotEmpty()
     repeatRangeParam = repeatRangeParams.firstOrNull()
     layerRangeParam = layerRangeParams.firstOrNull()
+
+    // Lamella #64, B-20: a negative value of the file in a field with a bound is an error before the calculation
+    (layerRangeParam as? ExternalFileDoubleRangeParameter)?.requireValuesFromFile()
   }
 
   fun compute() {
@@ -275,20 +278,36 @@ private class ExternalFileRangeParticularComputer(
   override fun compute() {
     prepare()
 
-    val range = requireDoubleRangeFromFile()
+    val range = rangeParam.requireValuesFromFile()
     range.forEachIndexed { index, value ->
       rangeParam.varValue = value
       println("Computation for file line ${index + 1} with value $value from file ${rangeParam.path}")
       fixCurrentState(value)
     }
   }
+}
 
-  // [requireFile] is called on a user-provided path, so it might throw
-  private fun requireDoubleRangeFromFile(): List<Double> = rangeParam.path.requireFile()
+/**
+ * The values of the file of `external_file_range`: one number per line. [requireFile] is called on a user-provided path,
+ * so it might throw. Lamella #64, B-20: in a field with a lower bound a negative value is an error of the description.
+ */
+private fun ExternalFileDoubleRangeParameter.requireValuesFromFile(): List<Double> {
+  val values = path.requireFile()
     .readLines()
     .asSequence()
     .map { it.toDouble() }
     .toList()
+  if (lowerBound != LowerBound.ANY) {
+    values.forEachIndexed { index, value ->
+      if (value < 0.0) {
+        throw StateException(
+          headerMessage = "Structure description error",
+          contentMessage = "Parameter value $value in line ${index + 1} of \"$path\" must not be negative"
+        )
+      }
+    }
+  }
+  return values
 }
 
 private fun VarParameter<Double>.particularComputer(
