@@ -129,6 +129,7 @@ fun JsonNode.mutableSpheresLattice(d: VarParameter<Double>, layerType: LayerType
   particles = requireMutableParticles(layerType),
   latticeFactor = requireNonNegativeDoubleVarParameter(DescriptionParameters.latticeFactor)
     .failIfConstNotPositive(LATTICE_FACTOR)
+    .also { if (it is DoubleRandParameter && !(it.meanValue > 0.0)) fail(LATTICE_FACTOR) } // Lamella #49, A-B19: var(0, s) gives the period 0
 )
 
 fun JsonNode.mutableMie(d: VarParameter<Double>, layerType: LayerType) = MutableMie(
